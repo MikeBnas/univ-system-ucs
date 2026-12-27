@@ -155,9 +155,10 @@ def show_dashboard():
     ])
   elif st.session_state.rol == "Docente":
     opciones_menu.append("📄 Actas de Notas")
+    opciones_menu.append("📚 Biblioteca TEG")
     opciones_menu.append("❓ Ayuda y Soporte")
   elif st.session_state.rol == "Estudiante":
-    opciones_menu = ["🏠 Inicio", "📊 Calificaciones y Notas", "❓ Ayuda y Soporte"]
+    opciones_menu = ["🏠 Inicio", "📊 Calificaciones y Notas",  "📚 Biblioteca TEG", "❓ Ayuda y Soporte"]
 
   menu = st.sidebar.radio("Navegación", opciones_menu)
 
