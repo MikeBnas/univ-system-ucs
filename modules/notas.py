@@ -348,16 +348,35 @@ def generar_pdf_pase_trayecto(filename, estudiante, notas_list, carrera_nombre, 
 
   doc.build(story)
 
-def calcular_mejores_promedios(db, cod_pnf=None, top_n=10):
+def _normalizar_trayecto(valor):
+  texto = str(valor or "").strip().upper()
+  if texto.startswith("TRAYECTO "):
+    texto = texto.replace("TRAYECTO ", "", 1).strip()
+  return texto
+
+
+def calcular_mejores_promedios(
+    db,
+    cod_pnf=None,
+    top_n=10,
+    trayecto=None,
+    anio=None,
+    min_notas=2,
+):
   """Calcula los mejores promedios por estudiante (máx. 2 decimales).
 
-  Suma todas las notas del estudiante y divide entre el total de notas.
-  Si se pasa `cod_pnf`, filtra por esa carrera; si es None, toma todas.
+  Filtra opcionalmente por carrera (`cod_pnf`), `trayecto` y `anio` académico.
+  Solo incluye estudiantes con al menos `min_notas` (2 o 3) en el alcance elegido.
   """
   notas_col = db["notas"]
   estudiantes_col = db["estudiantes"]
   carreras_col = db["carreras"]
   inscripciones_col = db["inscripciones_historial"]
+
+  min_notas_req = max(2, int(min_notas))
+  trayecto_filtro = _normalizar_trayecto(trayecto) if trayecto and trayecto != "Todos" else None
+  anio_filtro = str(anio).strip() if anio and anio != "Todos" else None
+  pnf_filtro = str(cod_pnf).strip() if cod_pnf else None
 
   carreras_map = {
       str(c.get("cod_pnf", "")).strip(): str(c.get("nombre_pnf", "")).strip()
@@ -390,24 +409,41 @@ def calcular_mejores_promedios(db, cod_pnf=None, top_n=10):
     except (ValueError, TypeError):
       continue
 
+    trayecto_nota = _normalizar_trayecto(n.get("trayecto"))
+    anio_nota = str(n.get("anio", "")).strip()
+
+    if trayecto_filtro and trayecto_nota != trayecto_filtro:
+      continue
+    if anio_filtro and anio_nota != anio_filtro:
+      continue
+
     pnf_nota = str(n.get("cod_pnf", "")).strip() or carrera_por_cedula.get(ced, "")
     if ced not in carrera_por_cedula and pnf_nota:
       carrera_por_cedula[ced] = pnf_nota
 
     if ced not in acumulado_notas:
-      acumulado_notas[ced] = {"suma": 0.0, "cantidad": 0}
+      acumulado_notas[ced] = {
+          "suma": 0.0,
+          "cantidad": 0,
+          "trayectos": set(),
+          "anios": set(),
+      }
 
     acumulado_notas[ced]["suma"] += valor_nota
     acumulado_notas[ced]["cantidad"] += 1
+    if trayecto_nota:
+      acumulado_notas[ced]["trayectos"].add(trayecto_nota)
+    if anio_nota:
+      acumulado_notas[ced]["anios"].add(anio_nota)
 
   ranking = []
   for ced, datos in acumulado_notas.items():
     cantidad = datos["cantidad"]
-    if cantidad <= 0:
+    if cantidad < min_notas_req:
       continue
 
     pnf_est = carrera_por_cedula.get(ced, "")
-    if cod_pnf and pnf_est != str(cod_pnf).strip():
+    if pnf_filtro and pnf_est != pnf_filtro:
       continue
 
     promedio_2dec = round(datos["suma"] / cantidad, 2)
@@ -422,11 +458,16 @@ def calcular_mejores_promedios(db, cod_pnf=None, top_n=10):
         else f"Cédula {ced}"
     )
 
+    trayectos_txt = trayecto_filtro or (", ".join(sorted(datos["trayectos"])) or "N/A")
+    anios_txt = anio_filtro or (", ".join(sorted(datos["anios"], reverse=True)) or "N/A")
+
     ranking.append({
         "Puesto": 0,
         "Cédula": ced,
         "Estudiante": nombre_completo,
         "Carrera / PNF": carreras_map.get(pnf_est, pnf_est or "Sin Carrera"),
+        "Trayecto": trayectos_txt,
+        "Año": anios_txt,
         "Total Notas": cantidad,
         "Promedio": promedio_limpio,
     })
@@ -990,8 +1031,9 @@ def render():
       with tab_mejores_promedios:
         st.markdown("#### 🏆 Mejores Promedios Estudiantiles")
         st.info(
-            "Consulta los primeros 10 estudiantes con mayor promedio general o filtra por carrera. "
-            "El promedio se calcula sumando todas las notas del estudiante y dividiendo entre el total de notas (máx. 2 decimales)."
+            "Consulta los primeros 10 estudiantes con mayor promedio filtrando por "
+            "carrera, trayecto o año académico. Solo entran al listado quienes "
+            "tengan al menos el mínimo de notas configurado (2 o 3)."
         )
 
         carreras_list = list(carreras_col.find({}, {"_id": 0}))
@@ -1006,43 +1048,85 @@ def render():
             opciones_carrera.append(etiqueta)
             etiqueta_a_cod[etiqueta] = cod
 
-        col_mp1, col_mp2 = st.columns([3, 1])
+        anios_db = sorted(
+            {
+                str(doc.get("anio", "")).strip()
+                for doc in notas_col.find({}, {"_id": 0, "anio": 1})
+                if str(doc.get("anio", "")).strip()
+            },
+            reverse=True,
+        )
+        opciones_anio = ["Todos"] + anios_db
+        opciones_trayecto = ["Todos", "I", "II", "III", "IV", "V", "VI"]
+
+        col_mp1, col_mp2, col_mp3 = st.columns([2.4, 1.1, 1.1])
         with col_mp1:
           carrera_prom_sel = st.selectbox(
-              "Buscar mejores promedios por carrera",
+              "Carrera / PNF",
               opciones_carrera,
               key="sel_carrera_mejores_promedios",
           )
         with col_mp2:
-          st.write("")
+          trayecto_prom_sel = st.selectbox(
+              "Trayecto",
+              opciones_trayecto,
+              key="sel_trayecto_mejores_promedios",
+          )
+        with col_mp3:
+          anio_prom_sel = st.selectbox(
+              "Año académico",
+              opciones_anio,
+              key="sel_anio_mejores_promedios",
+          )
+
+        col_min, col_btn = st.columns([2.5, 1.5])
+        with col_min:
+          min_notas_sel = st.radio(
+              "Mínimo de notas para promediar",
+              options=[2, 3],
+              format_func=lambda x: f"Al menos {x} notas",
+              horizontal=True,
+              key="radio_min_notas_promedios",
+          )
+        with col_btn:
           st.write("")
           btn_cargar_promedios = st.button(
-              "🔄 Cargar Promedios",
+              "🔄 Actualizar Promedios",
               type="primary",
               use_container_width=True,
               key="btn_cargar_promedios",
           )
 
-        if "top_promedios_cache" not in st.session_state or btn_cargar_promedios:
-          cod_pnf_sel = etiqueta_a_cod.get(carrera_prom_sel)
-          st.session_state["top_promedios_cache"] = calcular_mejores_promedios(
-              db, cod_pnf=cod_pnf_sel, top_n=10
-          )
-          st.session_state["top_promedios_etiqueta"] = carrera_prom_sel
+        filtro_firma = (
+            carrera_prom_sel,
+            trayecto_prom_sel,
+            anio_prom_sel,
+            min_notas_sel,
+        )
 
-        # Recalcular automáticamente si el usuario cambia la carrera en el selector
-        if st.session_state.get("top_promedios_etiqueta") != carrera_prom_sel:
+        if (
+            "top_promedios_cache" not in st.session_state
+            or st.session_state.get("top_promedios_firma") != filtro_firma
+            or btn_cargar_promedios
+        ):
           cod_pnf_sel = etiqueta_a_cod.get(carrera_prom_sel)
           st.session_state["top_promedios_cache"] = calcular_mejores_promedios(
-              db, cod_pnf=cod_pnf_sel, top_n=10
+              db,
+              cod_pnf=cod_pnf_sel,
+              top_n=10,
+              trayecto=trayecto_prom_sel,
+              anio=anio_prom_sel,
+              min_notas=min_notas_sel,
           )
-          st.session_state["top_promedios_etiqueta"] = carrera_prom_sel
+          st.session_state["top_promedios_firma"] = filtro_firma
 
         top_promedios = st.session_state.get("top_promedios_cache", [])
 
         if top_promedios:
           st.caption(
-              f"Mostrando los primeros {len(top_promedios)} promedios — **{carrera_prom_sel}**"
+              f"Mostrando {len(top_promedios)} estudiantes — "
+              f"**{carrera_prom_sel}** | Trayecto: **{trayecto_prom_sel}** | "
+              f"Año: **{anio_prom_sel}** | Mínimo: **{min_notas_sel} notas**"
           )
           st.dataframe(
               pd.DataFrame(top_promedios),
@@ -1050,5 +1134,7 @@ def render():
               hide_index=True,
           )
         else:
-          st.warning("No se encontraron notas registradas para mostrar promedios con este criterio.")
-
+          st.warning(
+              f"No hay estudiantes con al menos {min_notas_sel} notas para la "
+              "combinación de carrera, trayecto y año seleccionada."
+          )
