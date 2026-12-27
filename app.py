@@ -267,6 +267,10 @@ def show_dashboard():
      from modules import biblioteca_teg
      biblioteca_teg.render()
 
+  elif menu == "📋 Control de Estudiantes":
+    from modules import control_estudiantes
+    control_estudiantes.render()
+
 if not st.session_state.logged_in:
   show_auth_screen()
 else:
