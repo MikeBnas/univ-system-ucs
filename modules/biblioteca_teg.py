@@ -830,6 +830,71 @@ def render_guia_psiet():
     ])
     st.dataframe(df_eval, use_container_width=True, hide_index=True)
 
+def render_soporte_contacto():
+  """Renderiza la pestaña de datos de contacto del desarrollador para soporte y guía de trabajos."""
+  st.markdown("### 📩 Soporte Técnico y Asesoría Metodológica")
+  st.caption(
+      "¿Tienes problemas con la plataforma o necesitas orientación con tu"
+      " Trabajo Especial de Grado (TEG) o PSIET? Ponte en contacto directo con"
+      " el desarrollador."
+  )
+
+  # ==========================================================================
+  # DATOS DE CONTACTO (Reemplaza los valores con tu información real)
+  # ==========================================================================
+  nombre_dev = "Dr. Miguelangel Valladares"
+  rol_dev = "Desarrollador de la Plataforma y Asesor"
+  correo_contacto = "g2miguelangel@gmail.com"
+  whatsapp_numero = "584125102742"  # Código de país sin '+' ni espacios
+  whatsapp_mostrar = "+58 412-5102742"
+  mensaje_wa = "Hola, necesito soporte/guía con un trabajo en el repositorio de la UCS."
+  url_whatsapp = f"https://wa.me/{whatsapp_numero}?text={mensaje_wa.replace(' ', '%20')}"
+
+  col_c1, col_c2 = st.columns(2)
+
+  with col_c1:
+    with st.container(border=True):
+      st.markdown("#### 👨‍💻 Desarrollador y Soporte")
+      st.markdown(f"**{nombre_dev}**")
+      st.caption(rol_dev)
+      st.markdown(
+          "- **Soporte técnico:** Reporte de fallos, errores de carga o"
+          " problemas de acceso al repositorio.\n"
+          "- **Indexación:** Solicitud de registro o actualización de trabajos"
+          " en el catálogo.\n"
+          "- **Horario de atención:** Lunes a Viernes (8:00 AM - 5:00 PM)."
+      )
+
+  with col_c2:
+    with st.container(border=True):
+      st.markdown("#### 📚 Canales Directos de Atención")
+      st.markdown(f"**Correo electrónico:** `{correo_contacto}`")
+      st.markdown(f"**WhatsApp / Teléfono:** `{whatsapp_mostrar}`")
+
+      st.write("")
+      c_btn1, c_btn2 = st.columns(2)
+      with c_btn1:
+        st.link_button(
+            "💬 Escribir por WhatsApp",
+            url_whatsapp,
+            type="primary",
+            use_container_width=True,
+        )
+      with c_btn2:
+        st.link_button(
+            "📧 Enviar Correo",
+            f"mailto:{correo_contacto}?subject=Soporte%20Biblioteca%20TEG",
+            use_container_width=True,
+        )
+
+  st.markdown("---")
+  st.info(
+      "💡 **Para agilizar tu atención:** Al escribir, indica tu **nombre"
+      " completo**, **carrera / PNF o PNFA**, y si tu consulta es sobre"
+      " **soporte técnico de la plataforma** o **asesoría metodológica (TEG /"
+      " PSIET)**."
+  )
+
 
 def render():
   inyectar_estilos_pubmed()
@@ -852,11 +917,12 @@ def render():
       unsafe_allow_html=True,
   )
 
-  # Pestañas principales: Buscador + Guía Oficial TEG (Postgrado) + Guía Oficial PSIET (Pregrado)
-  tab_buscador, tab_guia_teg, tab_guia_psiet = st.tabs([
+  # Pestañas principales: Buscador + Guía TEG + Guía PSIET + Soporte
+  tab_buscador, tab_guia_teg, tab_guia_psiet, tab_soporte = st.tabs([
       "🔎 Buscador Científico & Catálogo",
       "🎓 Guía: Elaboración del TEG y Diapositivas",
       "🌱 Guía: Elaboración del PSIET (Pregrado - PNF)",
+      "📩 Soporte y Guía de Trabajos",
   ])
 
   # ==============================================================================
@@ -1106,3 +1172,9 @@ def render():
   # ==============================================================================
   with tab_guia_psiet:
     render_guia_psiet()
+
+  # ==============================================================================
+  # PESTAÑA 4: SOPORTE Y CONTACTO DEL DESARROLLADOR
+  # ==============================================================================
+  with tab_soporte:
+    render_soporte_contacto()
