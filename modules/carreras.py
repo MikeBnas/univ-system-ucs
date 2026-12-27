@@ -70,7 +70,8 @@ def render():
               "III",
               "IV",
               "V",
-              "VI"
+              "VI",
+              "0"
           ],
       )
 
