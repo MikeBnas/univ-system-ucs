@@ -161,7 +161,7 @@ def show_dashboard():
   elif st.session_state.rol == "Estudiante":
     opciones_menu = ["🏠 Inicio", "📊 Calificaciones y Notas",  "📚 Biblioteca TEG", "❓ Ayuda y Soporte"]
   elif st.session_state.rol == "Analista":
-    opciones_menu = ["🏠 Inicio", "📋 Control de Estudiantes", "❓ Ayuda y Soporte"]
+    opciones_menu = ["🏠 Inicio", "👨‍🎓 Estudiantes", "📋 Control de Estudiantes", "❓ Ayuda y Soporte"]
 
   menu = st.sidebar.radio("Navegación", opciones_menu)
 
